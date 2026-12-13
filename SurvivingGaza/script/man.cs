@@ -185,7 +185,8 @@ public class man : MonoBehaviour
     }
 
     /// <summary>Prints what is wrong with the Animator setup (shown once, when Play starts).</summary>
-    private void Diagnose()
+    private void Diagnose() // called once at the start of Play, to help the developer set up the Animator correctly
+                            // prints warnings if the Animator is missing, has no valid Avatar, or is missing expected parameters
     {
         if (animator.runtimeAnimatorController == null)
         {

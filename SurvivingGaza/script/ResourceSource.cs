@@ -15,7 +15,7 @@ public class ResourceSource : MonoBehaviour
     public static readonly List<ResourceSource> All = new List<ResourceSource>();
 
     [Header("Type")]
-    [Tooltip("What this counts as for the level goal. 'Other' falls back to the object's Tag ('Water' / 'Food').")]
+    [Tooltip("What this counts as for the level goal. 'Other' falls back to Tag or Prompt Verb.")]
     [SerializeField] private ResourceKind kind = ResourceKind.Other;
 
     [Header("Interaction")]
@@ -47,7 +47,7 @@ public class ResourceSource : MonoBehaviour
     public string ProgressLabel => progressLabel;
     public bool IsAvailable => Time.time >= availableAt;
 
-    /// <summary>The resource type. Falls back to the object's tag if left on 'Other'.</summary>
+    /// <summary>The resource type. Falls back to Tag, then Prompt Verb if left on 'Other'.</summary>
     public ResourceKind Kind
     {
         get
@@ -57,6 +57,18 @@ public class ResourceSource : MonoBehaviour
             string t = gameObject.tag;
             if (t.Equals("Water", StringComparison.OrdinalIgnoreCase)) return ResourceKind.Water;
             if (t.Equals("Food", StringComparison.OrdinalIgnoreCase)) return ResourceKind.Food;
+
+            if (!string.IsNullOrEmpty(promptVerb))
+            {
+                if (promptVerb.IndexOf("drink", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    promptVerb.IndexOf("water", StringComparison.OrdinalIgnoreCase) >= 0)
+                    return ResourceKind.Water;
+
+                if (promptVerb.IndexOf("eat", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    promptVerb.IndexOf("food", StringComparison.OrdinalIgnoreCase) >= 0)
+                    return ResourceKind.Food;
+            }
+
             return ResourceKind.Other;
         }
     }
@@ -98,7 +110,6 @@ public class ResourceSource : MonoBehaviour
         }
     }
 
-    // Shows the interaction radius in the Scene view when selected
     private void OnDrawGizmosSelected()
     {
         Gizmos.color = Color.cyan;

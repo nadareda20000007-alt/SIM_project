@@ -11,7 +11,7 @@ public class FollowCamera : MonoBehaviour
     [SerializeField] private Transform target;
 
     [Header("Position")]
-    [SerializeField] private float distance = 5f;       // how far behind the player
+    [SerializeField] private float distance = 1f;       // how far behind the player
     [SerializeField] private float lookHeight = 1.5f;   // point on the player to orbit around
     [SerializeField] private float deathLookHeight = 0.4f;   // focus point once the player is dead
     [SerializeField] private float followSmoothness = 10f;

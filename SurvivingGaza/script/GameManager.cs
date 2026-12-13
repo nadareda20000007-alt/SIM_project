@@ -6,7 +6,7 @@ using UnityEngine.SceneManagement;
 public enum GameState { Menu, Intro, Playing, Dying, Win, GameOver }
 
 /// <summary>How the always-visible cursor behaves.</summary>
-public enum CursorBehavior
+public enum CursorBehavior      //cursor is the mouse icon
 {
     Free,              // visible and unlocked
     ConfinedToWindow   // visible, but cannot leave the game window
@@ -35,14 +35,14 @@ public class GameManager : MonoBehaviour
     [Tooltip("Safety net: if the death sequence takes longer than this, Game Over is shown anyway.")]
     [SerializeField] private float maxDeathSeconds = 8f;
 
-    public GameState State { get; private set; } = GameState.Intro;
+    public GameState State { get; private set; } = GameState.Intro;   //makes sure there is only one game manger script and delet any other one if was found
     public string GameOverMessage { get; private set; }
     public SurvivalTimer Timer => timer;
 
     /// <summary>Fired whenever the state changes.</summary>
-    public event Action<GameState> StateChanged;
+    public event Action<GameState> StateChanged;  //event is a delegate that allows other scripts to subscribe to the event and be notified when the state changes
 
-    private void Awake()
+    private void Awake()  // called when the script instance is being loaded, before Start() and before any other script's Awake() is called
     {
         if (Instance != null && Instance != this)
         {
@@ -57,12 +57,12 @@ public class GameManager : MonoBehaviour
         ApplyState(showStartMenu ? GameState.Menu : GameState.Intro);
     }
 
-    private void OnDestroy()
+    private void OnDestroy()  // clean after the game is closed or the scene is changed, so that the instance is set to null and a new instance can be created when the scene is reloaded
     {
         if (Instance == this) Instance = null;
     }
 
-    private void LateUpdate()
+    private void LateUpdate()  
     {
         // Runs after every other script, so nothing can hide or lock the cursor
         ApplyCursor();
