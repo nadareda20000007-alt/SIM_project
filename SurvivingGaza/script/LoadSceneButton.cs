@@ -3,14 +3,14 @@ using UnityEngine.SceneManagement;
 
 /// <summary>
 /// Scene switching for Button On Click lists.
-///   LoadScene(name)  -> loads the scene with that name (e.g. Level2)
+///   LoadScene(name)  -> loads the scene with that name (e.g. "Level 2")
 ///   ReloadScene()    -> restarts the current scene
 /// </summary>
 public class SceneLoader : MonoBehaviour
 {
     private bool loading;
 
-    /// <summary>Loads the named scene, e.g. "Level2".</summary>
+    /// <summary>Loads the named scene, e.g. "Level 2".</summary>
     public void LoadScene(string sceneName)
     {
         if (loading) return;   // ignore double clicks

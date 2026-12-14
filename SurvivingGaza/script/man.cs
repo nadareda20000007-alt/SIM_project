@@ -4,6 +4,8 @@ using UnityEngine;
 [RequireComponent(typeof(CharacterController))]
 public class man : MonoBehaviour
 {
+    private enum MoveAudioState { Idle, Walking, Running }
+
     private CharacterController controller;
     private Animator animator;
 
@@ -35,16 +37,38 @@ public class man : MonoBehaviour
     [Tooltip("A Space press is remembered this long, so early presses still jump.")]
     public float jumpBuffer = 0.15f;
 
+    [Header("Movement Audio")]
+    [Tooltip("AudioSource for walking/running footsteps. Auto-created if left empty.")]
+    [SerializeField] private AudioSource footstepSource;
+    [Tooltip("Separate AudioSource for Jump one-shots so footsteps never cut it off. Auto-created if left empty.")]
+    [SerializeField] private AudioSource jumpSfxSource;
+    [SerializeField] private AudioClip walkClip;
+    [SerializeField] private AudioClip runClip;
+    [SerializeField] private AudioClip jumpClip;
+    [Tooltip("Check if walkClip/runClip are continuous loops. Uncheck if they are single footstep sounds.")]
+    [SerializeField] private bool useLoopingFootsteps = false;
+    [SerializeField] private float walkStepInterval = 0.50f;
+    [SerializeField] private float runStepInterval = 0.32f;
+    [Range(0f, 1f)] [SerializeField] private float walkVolume = 0.7f;
+    [Range(0f, 1f)] [SerializeField] private float runVolume = 0.9f;
+    [Range(0f, 1f)] [SerializeField] private float jumpVolume = 0.85f;
+
     private Vector2 smoothedInput;
     private float currentTopSpeed;
     private float verticalVelocity;
     private float coyoteCounter;
     private float bufferCounter;
 
+    private MoveAudioState audioState = MoveAudioState.Idle;
+    private float stepTimer;
+    private bool wasGrounded;
+
     void Start()
     {
         controller = GetComponent<CharacterController>();
         currentTopSpeed = runByDefault ? speed : walkSpeed;
+
+        EnsureAudioSources();
 
         // The Animator is on this object or on the model, a child of it
         animator = GetComponentInChildren<Animator>();
@@ -75,6 +99,8 @@ public class man : MonoBehaviour
             smoothedInput = Vector2.zero;
             SetFloat("Speed", 0f);
             SetFloat("MotionSpeed", 1f);
+            StopFootsteps();
+            wasGrounded = false;
             return;
         }
 
@@ -164,6 +190,133 @@ public class man : MonoBehaviour
         {
             verticalVelocity = 0f;
         }
+
+        // 8. Movement Audio (Walk, Run, Jump)
+        UpdateMovementAudio(jumpedThisFrame, running);
+    }
+
+    private void OnDisable()
+    {
+        // Stops footsteps immediately when seated in the Level 3 boat or disabled
+        StopFootsteps();
+    }
+
+    // ---------- Movement Audio helpers ----------
+
+    private void EnsureAudioSources()
+    {
+        if (footstepSource == null)
+        {
+            footstepSource = gameObject.AddComponent<AudioSource>();
+            footstepSource.playOnAwake = false;
+            footstepSource.spatialBlend = 0f;
+        }
+
+        if (jumpSfxSource == null)
+        {
+            jumpSfxSource = gameObject.AddComponent<AudioSource>();
+            jumpSfxSource.playOnAwake = false;
+            jumpSfxSource.spatialBlend = 0f;
+        }
+    }
+
+    private void UpdateMovementAudio(bool jumpedThisFrame, bool running)
+    {
+        // Jump SFX plays once at takeoff and immediately stops footsteps
+        if (jumpedThisFrame)
+        {
+            StopFootsteps();
+            if (jumpClip != null && jumpSfxSource != null)
+            {
+                jumpSfxSource.PlayOneShot(jumpClip, jumpVolume);
+            }
+            wasGrounded = false;
+            return;
+        }
+
+        bool isGrounded = controller != null && controller.enabled && controller.isGrounded;
+        bool isMoving = smoothedInput.magnitude > 0.1f;
+
+        MoveAudioState nextState = MoveAudioState.Idle;
+        if (isGrounded && isMoving)
+        {
+            nextState = running ? MoveAudioState.Running : MoveAudioState.Walking;
+        }
+
+        if (useLoopingFootsteps)
+        {
+            // Only switch audio when transitioning between Idle / Walking / Running
+            if (nextState != audioState)
+            {
+                audioState = nextState;
+                if (nextState == MoveAudioState.Idle)
+                {
+                    if (footstepSource != null) footstepSource.Stop();
+                }
+                else
+                {
+                    AudioClip clip = nextState == MoveAudioState.Running ? runClip : walkClip;
+                    float vol = nextState == MoveAudioState.Running ? runVolume : walkVolume;
+                    if (clip != null && footstepSource != null)
+                    {
+                        footstepSource.clip = clip;
+                        footstepSource.volume = vol;
+                        footstepSource.loop = true;
+                        footstepSource.Play();
+                    }
+                    else if (footstepSource != null)
+                    {
+                        footstepSource.Stop();
+                    }
+                }
+            }
+        }
+        else
+        {
+            // Timed single-step footsteps (no overlapping or restarting every frame)
+            if (nextState == MoveAudioState.Idle)
+            {
+                audioState = MoveAudioState.Idle;
+                stepTimer = 0f;
+            }
+            else
+            {
+                bool justLanded = isGrounded && !wasGrounded;
+                if (audioState == MoveAudioState.Idle || justLanded)
+                {
+                    stepTimer = 0f; // play first step right away
+                }
+
+                audioState = nextState;
+                stepTimer -= Time.deltaTime;
+
+                if (stepTimer <= 0f)
+                {
+                    AudioClip clip = nextState == MoveAudioState.Running ? runClip : walkClip;
+                    float vol = nextState == MoveAudioState.Running ? runVolume : walkVolume;
+                    if (clip != null && footstepSource != null)
+                    {
+                        footstepSource.PlayOneShot(clip, vol);
+                    }
+                    stepTimer = nextState == MoveAudioState.Running ? runStepInterval : walkStepInterval;
+                }
+            }
+        }
+
+        wasGrounded = isGrounded;
+    }
+
+    private void StopFootsteps()
+    {
+        if (audioState != MoveAudioState.Idle)
+        {
+            audioState = MoveAudioState.Idle;
+            stepTimer = 0f;
+            if (useLoopingFootsteps && footstepSource != null && footstepSource.isPlaying)
+            {
+                footstepSource.Stop();
+            }
+        }
     }
 
     // ---------- Animator helpers ----------
@@ -185,8 +338,7 @@ public class man : MonoBehaviour
     }
 
     /// <summary>Prints what is wrong with the Animator setup (shown once, when Play starts).</summary>
-    private void Diagnose() // called once at the start of Play, to help the developer set up the Animator correctly
-                            // prints warnings if the Animator is missing, has no valid Avatar, or is missing expected parameters
+    private void Diagnose()
     {
         if (animator.runtimeAnimatorController == null)
         {

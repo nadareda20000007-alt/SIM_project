@@ -3,10 +3,10 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 
 /// <summary>
-/// Level 2 goal: collect all 4 medicines before time runs out.
+/// Level 2 goal: collect the required medicines before time runs out.
 /// - All collected -> triggers Win state, then automatically loads the next level.
 /// - Time runs out -> player dies and Game Over shows the medicine failure message.
-/// Attach to the GameManager / LevelObjectives object in Level 2.
+/// Attach to the GameManager / LevelObjectives object in Level 2 only.
 /// </summary>
 public class MedicineObjectives : MonoBehaviour
 {
@@ -38,7 +38,7 @@ public class MedicineObjectives : MonoBehaviour
 
         if (carry == null || timer == null)
         {
-            Debug.LogError("MedicineObjectives: needs a PlayerCarry and a SurvivalTimer in the scene.", this);
+            Debug.LogWarning("MedicineObjectives: needs a PlayerCarry and a SurvivalTimer in the scene (disabling in this scene).", this);
             enabled = false;
             return;
         }

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 public enum ResourceKind { Other, Water, Food }
 
@@ -13,6 +14,22 @@ public class ResourceSource : MonoBehaviour
 {
     /// <summary>All active sources in the scene.</summary>
     public static readonly List<ResourceSource> All = new List<ResourceSource>();
+
+    // Global one-time lock for Water in the current level (reset on scene load)
+    private static bool hasUsedWater = false;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void InitSceneHook()
+    {
+        hasUsedWater = false;
+        SceneManager.sceneLoaded -= OnSceneLoaded;
+        SceneManager.sceneLoaded += OnSceneLoaded;
+    }
+
+    private static void OnSceneLoaded(Scene scene, LoadSceneMode mode)
+    {
+        hasUsedWater = false;
+    }
 
     [Header("Type")]
     [Tooltip("What this counts as for the level goal. 'Other' falls back to Tag or Prompt Verb.")]
@@ -34,18 +51,34 @@ public class ResourceSource : MonoBehaviour
 
     [Header("After Use")]
     [SerializeField] private bool singleUse = true;
+    [Tooltip("If true, once any Water source is used, all Water prompts stay permanently hidden for this level.")]
+    [SerializeField] private bool lockWaterAfterFirstUse = true;
     [Tooltip("Seconds before it can be used again (ignored if Single Use).")]
     [SerializeField] private float cooldown = 60f;
     [Tooltip("Optional object to hide once a single-use source is consumed.")]
     [SerializeField] private GameObject hideWhenConsumed;
 
     private float availableAt = 0f;
+    private bool hasBeenUsed = false;
 
     public float InteractDuration => Mathf.Max(0.1f, interactDuration);
     public float RefillSeconds => refillSeconds;
     public string PromptVerb => promptVerb;
     public string ProgressLabel => progressLabel;
-    public bool IsAvailable => Time.time >= availableAt;
+
+    /// <summary>
+    /// Returns false if this source was already used, or if Water was already completed.
+    /// This stops the interaction prompt from ever showing again.
+    /// </summary>
+    public bool IsAvailable
+    {
+        get
+        {
+            if (hasBeenUsed) return false;
+            if (lockWaterAfterFirstUse && Kind == ResourceKind.Water && hasUsedWater) return false;
+            return Time.time >= availableAt;
+        }
+    }
 
     /// <summary>The resource type. Falls back to Tag, then Prompt Verb if left on 'Other'.</summary>
     public ResourceKind Kind
@@ -89,24 +122,54 @@ public class ResourceSource : MonoBehaviour
         }
     }
 
-    private void OnEnable() => All.Add(this);
-    private void OnDisable() => All.Remove(this);
+    private void OnEnable()
+    {
+        if (!All.Contains(this))
+            All.Add(this);
+    }
+
+    private void OnDisable()
+    {
+        All.Remove(this);
+    }
 
     public bool IsInRange(Vector3 position)
     {
+        if (!IsAvailable) return false;
         return (position - transform.position).sqrMagnitude <= interactDistance * interactDistance;
     }
 
     /// <summary>Called by the player when the interaction completes.</summary>
     public void Consume()
     {
-        availableAt = singleUse ? float.PositiveInfinity : Time.time + cooldown;
+        if (!IsAvailable) return;
+
+        // Mark water as permanently used for this level run
+        if (Kind == ResourceKind.Water)
+        {
+            hasUsedWater = true;
+        }
 
         if (singleUse)
         {
+            hasBeenUsed = true;
+            availableAt = float.PositiveInfinity;
+            All.Remove(this);
+
+            // Disable any collider on this object so triggers never fire again
+            Collider col = GetComponent<Collider>();
+            if (col != null) col.enabled = false;
+
             // Hide the assigned object, or this object itself if none is assigned
             GameObject toHide = hideWhenConsumed != null ? hideWhenConsumed : gameObject;
             toHide.SetActive(false);
+
+            // Disable this component even if hideWhenConsumed only hid a child mesh
+            enabled = false;
+        }
+        else
+        {
+            availableAt = Time.time + cooldown;
         }
     }
 
